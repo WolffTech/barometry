@@ -20,7 +20,7 @@ input apart from Sparkle's update feed.
 
 | Component | Pinned at | Used for | Watch |
 | --- | --- | --- | --- |
-| Sparkle (prebuilt framework, Swift package) | exact `2.10.0` | in-app updates | https://github.com/sparkle-project/Sparkle/releases, https://github.com/sparkle-project/Sparkle/security |
+| Sparkle (prebuilt framework, Swift package) | exact `2.10.1` | in-app updates | https://github.com/sparkle-project/Sparkle/releases, https://github.com/sparkle-project/Sparkle/security |
 | dmgbuild (Python package, release builds only) | versions and hashes in `Scripts/dmg/requirements.txt` | building the release disk image | https://github.com/dmgbuild/dmgbuild/releases |
 
 Updates are fetched from the appcast attached to the latest GitHub release and
@@ -46,3 +46,10 @@ as unable to update.
 If an advisory affects the pinned Sparkle version, ship a release with the
 fix before adding anything else, and record the assessment in the release
 notes, including "not affected" outcomes so they are not re-investigated.
+
+## Advisory assessments
+
+| Advisory | Component | Outcome | Rationale |
+| --- | --- | --- | --- |
+| [GHSA-rw5q-p75w-q253](https://github.com/sparkle-project/Sparkle/security/advisories/GHSA-rw5q-p75w-q253) | Sparkle `<= 2.10.1` | Not affected | Sandbox escape via `SUEnableInstallerLauncherService`. Barometry runs outside the App Sandbox (`ENABLE_APP_SANDBOX: NO`) and does not enable the installer launcher service. Patched upstream in `2.11.0-beta.2`; re-evaluate when `2.11.0` ships. |
+| [GHSA-gcjm-h3jh-p2vc](https://github.com/sparkle-project/Sparkle/security/advisories/GHSA-gcjm-h3jh-p2vc) | Sparkle (all versions) | Not affected | Replay/downgrade of `.pkg`/`.mpkg` package updates. Barometry only distributes `.app` bundle updates inside `.dmg` disk images, which Sparkle's `SUPlainInstaller` already guards against downgrades. |

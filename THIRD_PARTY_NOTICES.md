@@ -11,6 +11,6 @@ texts are bundled with the app and stored in [`App/Licenses`](App/Licenses).
 In-app updates, embedded as the prebuilt framework the Sparkle project publishes.
 
 - Upstream: [https://github.com/sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle)
-- Version: 2.10.0
+- Version: 2.10.1
 - License: MIT; bundled components (bspatch, ed25519, SHA-1) under compatible permissive licenses
 - License text: [`Sparkle.txt`](App/Licenses/Sparkle.txt)
