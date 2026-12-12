@@ -113,7 +113,7 @@ public final class Preferences {
     }
 
     /// Raw values that no longer match a case, such as a removed module, are dropped.
-    private static func decode<Value: RawRepresentable<String>>(_ rawValues: [String]?) -> [Value]? {
+    private nonisolated static func decode<Value: RawRepresentable<String>>(_ rawValues: [String]?) -> [Value]? {
         rawValues?.compactMap(Value.init(rawValue:))
     }
 
