@@ -15,13 +15,13 @@ Barometry shows CPU, GPU, memory, network, sensor, and battery readings as compa
 
 ## Features
 
-- Menu bar modules for CPU, GPU, memory, network, sensors, and battery
+- Menu bar modules for CPU, GPU, memory, network, sensors, battery, and Keep Awake
 - One menu bar item per module, or a single combined item in the order you choose
 - A dashboard in two styles, an instrument cluster of dials or a list of rows with live trends, with sections you can hide and reorder
 - Details beside the dashboard: hover a section to see its history, breakdown, and top apps, or click it to keep them open
 - Temperatures in °C or °F, and a choice of network interface
 - A refresh interval of 1, 2, or 5 seconds, with 1-second updates while the dashboard is open
-- Keep Awake, which stops idle sleep and keeps the display on, marked with a cup on the battery in the menu bar
+- Keep Awake, which stops idle sleep and keeps the display on, shown as a cup in the menu bar while it's on
 - Optionally, while Keep Awake is on, an imperceptible cursor nudge after 30 seconds to 4 minutes without input, so apps that check for activity still see some
 - Keep Awake turns off on battery power at a low-charge cutoff, 20% by default
 - Launch at login
