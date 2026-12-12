@@ -24,7 +24,7 @@ movements, or screen.
 ## What the app stores on your Mac
 
 - Menu bar, dashboard, refresh, temperature unit, network interface, and
-  cursor nudge settings, and Sparkle's update settings, in the
+  Keep Awake settings, and Sparkle's update settings, in the
   `tech.wolff.barometry` preferences.
 - The login item, if you turn on **Launch at login**, registered with macOS.
 
