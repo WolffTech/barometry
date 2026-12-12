@@ -24,10 +24,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENV="$ROOT/.tools/dmgbuild"
 REQUIREMENTS="$ROOT/Scripts/dmg/requirements.txt"
 
-# dmgbuild 1.6.7 needs Python 3.10 or later; macOS's /usr/bin/python3 is 3.9.
+# dmgbuild 2.0.0 needs Python 3.11 or later; macOS's /usr/bin/python3 is 3.9.
 PYTHON="${PYTHON:-python3}"
-if ! "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
-  echo "$PYTHON is $("$PYTHON" --version 2>&1); set PYTHON to Python 3.10 or later" >&2
+if ! "$PYTHON" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+  echo "$PYTHON is $("$PYTHON" --version 2>&1); set PYTHON to Python 3.11 or later" >&2
   exit 1
 fi
 if [[ ! -x "$VENV/bin/dmgbuild" || "$REQUIREMENTS" -nt "$VENV/bin/dmgbuild" ]]; then
