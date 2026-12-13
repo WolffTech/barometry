@@ -200,7 +200,7 @@ jobs:
               --clobber
           else
             gh release create "$GITHUB_REF_NAME" \
-              --title "Barometry $APP_VERSION" \
+              --title "$GITHUB_REF_NAME" \
               --notes-file "$RUNNER_TEMP/release-notes.md" \
               --verify-tag \
               "$DMG" "$DMG.sha256" "$APPCAST"
