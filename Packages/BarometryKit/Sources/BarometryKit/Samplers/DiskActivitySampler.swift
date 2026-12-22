@@ -13,6 +13,10 @@ struct DiskActivitySampler {
         Self.counters().flatMap { tracker.update($0, at: .now) }
     }
 
+    mutating func reset() {
+        tracker.reset()
+    }
+
     private static func counters() -> DiskCounters? {
         var iterator = io_iterator_t()
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOBlockStorageDriver"), &iterator) == KERN_SUCCESS else { return nil }
