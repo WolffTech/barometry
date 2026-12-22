@@ -144,6 +144,94 @@ struct ProcessUsageTrackerTests {
         #expect(CPUUsage(cores: 0.061).formatted(locale: Locale(identifier: "en_US")) == "6.1%")
     }
 
+    @Test func topSelectionHandlesFewerThanCountItems() {
+        struct Item: Equatable {
+            let id: Int
+            let score: Int
+        }
+
+        #expect(ProcessUsageTracker.top(4, from: [Item](), by: \.score).isEmpty)
+        #expect(ProcessUsageTracker.top(0, from: [Item(id: 1, score: 10)], by: \.score).isEmpty)
+
+        let few = [Item(id: 1, score: 20), Item(id: 2, score: 50), Item(id: 3, score: 30)]
+        #expect(ProcessUsageTracker.top(4, from: few, by: \.score).map(\.id) == [2, 3, 1])
+    }
+
+    @Test func topSelectionHandlesExactCountItems() throws {
+        var tracker = ProcessUsageTracker()
+        let pids = Array(Int32(1)...Int32(ProcessUsageTracker.count))
+        _ = tracker.update(pids.map { reading($0) }, at: start) { _, _ in unnamed }
+
+        let result = tracker.update(
+            [
+                reading(1, cpuSeconds: 2, joules: 4, megabytes: 100),
+                reading(2, cpuSeconds: 4, joules: 1, megabytes: 300),
+                reading(3, cpuSeconds: 1, joules: 3, megabytes: 400),
+                reading(4, cpuSeconds: 3, joules: 2, megabytes: 200),
+            ],
+            at: start + .seconds(1)
+        ) { owner, _ in AppIdentity(name: "p\(owner)", bundleURL: nil) }
+
+        let top = try #require(result)
+        #expect(top.byCPU.map(\.id) == [2, 4, 1, 3])
+        #expect(top.byMemory.map(\.id) == [3, 2, 4, 1])
+        #expect(top.byPower.map(\.id) == [1, 3, 4, 2])
+    }
+
+    @Test func topSelectionPreservesInputOrderAcrossTies() {
+        struct Item: Equatable {
+            let id: Int
+            let score: Int
+        }
+
+        let allTied = (1...6).map { Item(id: $0, score: 5) }
+        #expect(ProcessUsageTracker.top(4, from: allTied, by: \.score).map(\.id) == [1, 2, 3, 4])
+
+        let mixedTies = [
+            Item(id: 1, score: 5),
+            Item(id: 2, score: 10),
+            Item(id: 3, score: 5),
+            Item(id: 4, score: 10),
+            Item(id: 5, score: 5),
+            Item(id: 6, score: 2),
+            Item(id: 7, score: 5),
+        ]
+        let expected = Array(mixedTies.sorted { $0.score > $1.score }.prefix(4))
+        #expect(ProcessUsageTracker.top(4, from: mixedTies, by: \.score) == expected)
+        #expect(expected.map(\.id) == [2, 4, 1, 3])
+    }
+
+    @Test func trackerHandlesTiesAcrossCutoff() throws {
+        var tracker = ProcessUsageTracker()
+        let pids = Array(Int32(1)...8)
+        _ = tracker.update(pids.map { reading($0) }, at: start) { _, _ in unnamed }
+        var named: Set<Int32> = []
+
+        let result = tracker.update(
+            [
+                reading(1, cpuSeconds: 10, joules: 1, megabytes: 10),
+                reading(2, cpuSeconds: 5, joules: 1, megabytes: 10),
+                reading(3, cpuSeconds: 5, joules: 1, megabytes: 10),
+                reading(4, cpuSeconds: 5, joules: 1, megabytes: 10),
+                reading(5, cpuSeconds: 5, joules: 1, megabytes: 10),
+                reading(6, cpuSeconds: 5, joules: 1, megabytes: 10),
+                reading(7, cpuSeconds: 1, joules: 1, megabytes: 10),
+                reading(8, cpuSeconds: 0, joules: 1, megabytes: 10),
+            ],
+            at: start + .seconds(1)
+        ) { owner, _ in
+            named.insert(owner)
+            return AppIdentity(name: "p\(owner)", bundleURL: nil)
+        }
+
+        let top = try #require(result)
+        #expect(top.byCPU.count == ProcessUsageTracker.count)
+        #expect(top.byCPU.first?.id == 1)
+        #expect(top.byCPU.dropFirst().allSatisfy { $0.cpu == CPUUsage(cores: 5) })
+        let selectedIDs = Set(top.byCPU.map(\.id) + top.byMemory.map(\.id) + top.byPower.map(\.id))
+        #expect(named == selectedIDs)
+    }
+
     @Test func processIDsIncludesCurrentProcessAndFiltersByUID() {
         let pids = ProcessSampler.processIDs()
 
