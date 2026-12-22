@@ -42,7 +42,7 @@ targets:
         INFOPLIST_KEY_LSUIElement: YES
         # Sensor access needs IOKit outside the sandbox.
         ENABLE_APP_SANDBOX: NO
-        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_HARDENED_RUNTIME: NO
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         SWIFT_APPROACHABLE_CONCURRENCY: YES
         # Ad-hoc signing for local builds; Scripts/release.sh signs with Developer ID.
