@@ -6,6 +6,17 @@ import IOKit
 /// Read-only client for the System Management Controller, which exposes temperatures,
 /// fan speeds, and power readings as four-character keys. Undocumented; key names vary by chip.
 final class SMC {
+    enum DataType {
+        static let flt: UInt32 = SMC.fourCC("flt ")
+        static let ui8: UInt32 = SMC.fourCC("ui8 ")
+        static let ui16: UInt32 = SMC.fourCC("ui16")
+        static let ui32: UInt32 = SMC.fourCC("ui32")
+        static let sp78: UInt32 = SMC.fourCC("sp78")
+        static let fpe2: UInt32 = SMC.fourCC("fpe2")
+    }
+
+    private static let keyCountKey: UInt32 = fourCC("#KEY")
+
     struct KeyInfo {
         var dataSize: UInt32 = 0
         var dataType: UInt32 = 0
@@ -29,41 +40,55 @@ final class SMC {
     }
 
     /// Every key the SMC reports. Enumerating takes a few thousand calls, so do it once.
-    func allKeys() -> [String] {
-        guard let count = read("#KEY").flatMap(Self.decodeInteger) else { return [] }
+    func allKeyCodes() -> [UInt32] {
+        guard let count = readInteger(Self.keyCountKey) else { return [] }
         return (0..<UInt32(count)).compactMap { index in
             var input = Param()
             input.command = Command.keyAtIndex.rawValue
             input.data32 = index
-            return call(&input).map { Self.string(fromFourCC: $0.key) }
+            return call(&input)?.key
         }
     }
 
+    func allKeys() -> [String] {
+        allKeyCodes().map(Self.string(fromFourCC:))
+    }
+
     /// Reads a key as a number, decoding the SMC's numeric data types.
+    func number(_ key: UInt32) -> Double? {
+        guard let info = info(key), let output = readRaw(key, dataSize: info.dataSize) else { return nil }
+        let count = min(Int(info.dataSize), 32)
+        return withUnsafeBytes(of: output.bytes) { raw in
+            Self.decode(UnsafeRawBufferPointer(rebasing: raw.prefix(count)), type: info.dataType)
+        }
+    }
+
     func number(_ key: String) -> Double? {
-        let code = Self.fourCC(key)
-        guard let info = info(code), let bytes = read(code, info: info) else { return nil }
-        return Self.decode(bytes, type: Self.string(fromFourCC: info.dataType))
+        number(Self.fourCC(key))
+    }
+
+    func dataTypeCode(_ key: UInt32) -> UInt32? {
+        info(key)?.dataType
     }
 
     func dataType(_ key: String) -> String? {
-        info(Self.fourCC(key)).map { Self.string(fromFourCC: $0.dataType) }
+        dataTypeCode(Self.fourCC(key)).map(Self.string(fromFourCC:))
     }
 
     // MARK: Decoding
 
-    static func decode(_ bytes: [UInt8], type: String) -> Double? {
+    static func decode(_ bytes: UnsafeRawBufferPointer, type: UInt32) -> Double? {
         switch type {
-        case "flt " where bytes.count >= 4:
+        case DataType.flt where bytes.count >= 4:
             // Apple Silicon floats are little-endian.
             let bits = UInt32(bytes[0]) | UInt32(bytes[1]) << 8 | UInt32(bytes[2]) << 16 | UInt32(bytes[3]) << 24
             return Double(Float(bitPattern: bits))
-        case "ui8 ", "ui16", "ui32":
+        case DataType.ui8, DataType.ui16, DataType.ui32:
             return decodeInteger(bytes).map { Double($0) }
-        case "sp78" where bytes.count >= 2:
+        case DataType.sp78 where bytes.count >= 2:
             // Signed 7.8 fixed point, big-endian.
             return Double(Int16(bitPattern: UInt16(bytes[0]) << 8 | UInt16(bytes[1]))) / 256
-        case "fpe2" where bytes.count >= 2:
+        case DataType.fpe2 where bytes.count >= 2:
             // Unsigned 14.2 fixed point, big-endian.
             return Double(UInt16(bytes[0]) << 8 | UInt16(bytes[1])) / 4
         default:
@@ -71,10 +96,23 @@ final class SMC {
         }
     }
 
+    static func decode(_ bytes: [UInt8], type: String) -> Double? {
+        guard type.utf8.count == 4 else { return nil }
+        return bytes.withUnsafeBytes { decode($0, type: fourCC(type)) }
+    }
+
     /// Big-endian unsigned integer.
-    static func decodeInteger(_ bytes: [UInt8]) -> UInt64? {
+    static func decodeInteger(_ bytes: UnsafeRawBufferPointer) -> UInt64? {
         guard !bytes.isEmpty, bytes.count <= 8 else { return nil }
-        return bytes.reduce(0) { $0 << 8 | UInt64($1) }
+        var value: UInt64 = 0
+        for byte in bytes {
+            value = value << 8 | UInt64(byte)
+        }
+        return value
+    }
+
+    static func decodeInteger(_ bytes: [UInt8]) -> UInt64? {
+        bytes.withUnsafeBytes { decodeInteger($0) }
     }
 
     static func fourCC(_ key: String) -> UInt32 {
@@ -82,7 +120,8 @@ final class SMC {
     }
 
     static func string(fromFourCC code: UInt32) -> String {
-        String(decoding: [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: code >> $0) }, as: UTF8.self)
+        var bigEndian = code.bigEndian
+        return withUnsafeBytes(of: &bigEndian) { String(decoding: $0, as: UTF8.self) }
     }
 
     // MARK: Driver calls
@@ -120,18 +159,20 @@ final class SMC {
         return info
     }
 
-    private func read(_ key: String) -> [UInt8]? {
-        let code = Self.fourCC(key)
-        return info(code).flatMap { read(code, info: $0) }
+    private func readInteger(_ key: UInt32) -> UInt64? {
+        guard let info = info(key), let output = readRaw(key, dataSize: info.dataSize) else { return nil }
+        let count = min(Int(info.dataSize), 32)
+        return withUnsafeBytes(of: output.bytes) { raw in
+            Self.decodeInteger(UnsafeRawBufferPointer(rebasing: raw.prefix(count)))
+        }
     }
 
-    private func read(_ key: UInt32, info: KeyInfo) -> [UInt8]? {
+    private func readRaw(_ key: UInt32, dataSize: UInt32) -> Param? {
         var input = Param()
         input.key = key
-        input.keyInfo.dataSize = info.dataSize
+        input.keyInfo.dataSize = dataSize
         input.command = Command.readKey.rawValue
-        guard let output = call(&input) else { return nil }
-        return withUnsafeBytes(of: output.bytes) { Array($0.prefix(min(Int(info.dataSize), 32))) }
+        return call(&input)
     }
 
     private func call(_ input: inout Param) -> Param? {
