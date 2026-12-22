@@ -6,16 +6,19 @@ import BarometryKit
 import SwiftUI
 
 /// A classic settings window: toolbar tabs, each pane sized to its content.
-final class SettingsWindowController {
+final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let preferences: Preferences
     private let updates: UpdateController
     private let statusItems: StatusItemController
     private var window: NSWindow?
+    private var lastSelectedTab = 0
+    private var lastTopLeft: NSPoint?
 
     init(preferences: Preferences, updates: UpdateController, statusItems: StatusItemController) {
         self.preferences = preferences
         self.updates = updates
         self.statusItems = statusItems
+        super.init()
     }
 
     func show() {
@@ -24,6 +27,17 @@ final class SettingsWindowController {
         // Barometry has no Dock icon, so bring it forward or the window opens behind others.
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let closedWindow = notification.object as? NSWindow, closedWindow === window else { return }
+        if let tabs = closedWindow.contentViewController as? NSTabViewController,
+           tabs.tabViewItems.indices.contains(tabs.selectedTabViewItemIndex) {
+            lastSelectedTab = tabs.selectedTabViewItemIndex
+        }
+        lastTopLeft = NSPoint(x: closedWindow.frame.minX, y: closedWindow.frame.maxY)
+        closedWindow.delegate = nil
+        window = nil
     }
 
     private func makeWindow() -> NSWindow {
@@ -38,11 +52,22 @@ final class SettingsWindowController {
         ] {
             tabs.addTabViewItem(item)
         }
+        if tabs.tabViewItems.indices.contains(lastSelectedTab) {
+            tabs.selectedTabViewItemIndex = lastSelectedTab
+        }
         let window = NSWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
         window.isReleasedWhenClosed = false
-        window.center()
+        window.delegate = self
+        if let lastTopLeft {
+            window.setFrameTopLeftPoint(lastTopLeft)
+            if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(window.frame) }) {
+                window.center()
+            }
+        } else {
+            window.center()
+        }
         return window
     }
 
