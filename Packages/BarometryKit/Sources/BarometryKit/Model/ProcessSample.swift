@@ -141,18 +141,45 @@ struct ProcessUsageTracker {
         }
         var apps: [Int32: AppIdentity] = [:]
         func top<Value: Comparable>(by value: (AppUsage) -> Value) -> [AppUsage] {
-            measured.sorted { value($0) > value($1) }.prefix(Self.count).map { usage in
-                var identified = usage
-                identified.app = apps[usage.id] ?? identify(usage.id, totals[usage.id]!.member)
-                apps[usage.id] = identified.app
-                return identified
+            var selected = Self.top(Self.count, from: measured, by: value)
+            for index in selected.indices {
+                let id = selected[index].id
+                let identity = apps[id] ?? identify(id, totals[id]!.member)
+                apps[id] = identity
+                selected[index].app = identity
             }
+            return selected
         }
         return TopApps(byCPU: top(by: \.cpu), byMemory: top(by: \.memory), byPower: top(by: \.power))
     }
 
     mutating func reset() {
         previous = nil
+    }
+
+    static func top<Element, Value: Comparable>(
+        _ count: Int,
+        from elements: some Collection<Element>,
+        by value: (Element) -> Value
+    ) -> [Element] {
+        guard count > 0, !elements.isEmpty else { return [] }
+        var result: [Element] = []
+        result.reserveCapacity(min(count, elements.count))
+        for element in elements {
+            let candidate = value(element)
+            if result.count == count, candidate <= value(result[count - 1]) {
+                continue
+            }
+            var index = result.count
+            while index > 0, candidate > value(result[index - 1]) {
+                index -= 1
+            }
+            if result.count == count {
+                result.removeLast()
+            }
+            result.insert(element, at: index)
+        }
+        return result
     }
 
     /// One app's usage since the earlier readings.
