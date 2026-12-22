@@ -8,7 +8,14 @@ import Foundation
 /// responsible for them. A full pass takes a few milliseconds, so the monitor runs it only
 /// while process lists are on screen.
 struct ProcessSampler {
+    private struct ProcessKey: Hashable {
+        let pid: pid_t
+        let startTime: UInt64
+    }
+
     private var tracker = ProcessUsageTracker()
+    private var ownerCache: [ProcessKey: pid_t] = [:]
+    private var identityCache: [ProcessKey: AppIdentity] = [:]
     private let timebase: mach_timebase_info_data_t = {
         var info = mach_timebase_info_data_t()
         mach_timebase_info(&info)
@@ -17,27 +24,61 @@ struct ProcessSampler {
 
     /// Returns nil on the first call, since usage needs two readings.
     mutating func sample() -> TopApps? {
-        let readings = Self.processIDs().compactMap(reading)
+        let pids = Self.processIDs()
+        var readings: [ProcessReading] = []
+        readings.reserveCapacity(pids.count)
+        var liveStartTimes: [pid_t: UInt64] = [:]
+        liveStartTimes.reserveCapacity(pids.count)
+
+        for pid in pids {
+            guard let reading = reading(pid) else { continue }
+            readings.append(reading)
+            liveStartTimes[reading.pid] = reading.startTime
+        }
+
+        Self.prune(&ownerCache, keeping: liveStartTimes)
+        Self.prune(&identityCache, keeping: liveStartTimes)
+
         return tracker.update(readings, at: .now) { owner, member in
-            AppIdentity(executablePath: Self.path(owner) ?? Self.path(member) ?? Self.name(member))
+            guard let startTime = liveStartTimes[owner] else {
+                return Self.identify(owner: owner, member: member)
+            }
+            let key = ProcessKey(pid: owner, startTime: startTime)
+            if let cached = identityCache[key] {
+                return cached
+            }
+            let identity = Self.identify(owner: owner, member: member)
+            identityCache[key] = identity
+            return identity
         }
     }
 
     mutating func reset() {
         tracker.reset()
+        ownerCache.removeAll()
+        identityCache.removeAll()
     }
 
-    private static func processIDs() -> [pid_t] {
-        let count = proc_listallpids(nil, 0)
-        guard count > 0 else { return [] }
-        // Leave room for processes started since counting.
-        var pids = [pid_t](repeating: 0, count: Int(count) + 32)
-        let filled = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
-        return Array(pids.prefix(Int(max(filled, 0))))
+    static func processIDs() -> [pid_t] {
+        let uid = getuid()
+        let estimatedBytes = proc_listpids(UInt32(PROC_UID_ONLY), uid, nil, 0)
+        guard estimatedBytes > 0 else { return [] }
+        let stride = MemoryLayout<pid_t>.stride
+        var capacity = Int(estimatedBytes) / stride + 32
+        for attempt in 0..<4 {
+            var pids = [pid_t](repeating: 0, count: capacity)
+            let bufferSize = Int32(clamping: capacity * stride)
+            let filledBytes = proc_listpids(UInt32(PROC_UID_ONLY), uid, &pids, bufferSize)
+            guard filledBytes > 0 else { return [] }
+            if filledBytes < bufferSize || attempt == 3 {
+                return Array(pids.prefix(Int(filledBytes) / stride))
+            }
+            capacity *= 2
+        }
+        return []
     }
 
-    /// Nil for processes owned by other users, which need root to read.
-    private func reading(_ pid: pid_t) -> ProcessReading? {
+    private mutating func reading(_ pid: pid_t) -> ProcessReading? {
         var info = rusage_info_v6()
         let result = withUnsafeMutablePointer(to: &info) {
             $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
@@ -45,16 +86,42 @@ struct ProcessSampler {
             }
         }
         guard result == 0 else { return nil }
+        let startTime = info.ri_proc_start_abstime
+        let key = ProcessKey(pid: pid, startTime: startTime)
+        let owner: pid_t
+        if let cached = ownerCache[key] {
+            owner = cached
+        } else {
+            owner = Self.responsibleProcess(pid) ?? pid
+            ownerCache[key] = owner
+        }
         // CPU times are in Mach absolute time units, which aren't nanoseconds on Apple silicon.
         let cpuTicks = info.ri_user_time + info.ri_system_time
         return ProcessReading(
             pid: pid,
-            owner: Self.responsibleProcess(pid) ?? pid,
-            startTime: info.ri_proc_start_abstime,
+            owner: owner,
+            startTime: startTime,
             cpuTime: cpuTicks * UInt64(timebase.numer) / UInt64(timebase.denom),
             energy: info.ri_energy_nj,
             memory: info.ri_phys_footprint
         )
+    }
+
+    private static func identify(owner: pid_t, member: pid_t) -> AppIdentity {
+        AppIdentity(executablePath: path(owner) ?? path(member) ?? name(member))
+    }
+
+    private static func prune<Value>(
+        _ cache: inout [ProcessKey: Value],
+        keeping liveStartTimes: [pid_t: UInt64]
+    ) {
+        var stale: [ProcessKey] = []
+        for key in cache.keys where liveStartTimes[key.pid] != key.startTime {
+            stale.append(key)
+        }
+        for key in stale {
+            cache.removeValue(forKey: key)
+        }
     }
 
     /// Looked up at runtime, since it's private to macOS. It's what Activity Monitor uses to

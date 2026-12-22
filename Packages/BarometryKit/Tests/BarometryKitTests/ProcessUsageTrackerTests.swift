@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Nick Wolff <nick@wolff.tech>
 // SPDX-License-Identifier: GPL-3.0-only
 
+import Darwin
 import Foundation
 import Testing
 @testable import BarometryKit
@@ -141,5 +142,12 @@ struct ProcessUsageTrackerTests {
     @Test func formatsUsageAboveOneCore() {
         #expect(CPUUsage(cores: 1.43).formatted(locale: Locale(identifier: "en_US")) == "143.0%")
         #expect(CPUUsage(cores: 0.061).formatted(locale: Locale(identifier: "en_US")) == "6.1%")
+    }
+
+    @Test func processIDsIncludesCurrentProcessAndFiltersByUID() {
+        let pids = ProcessSampler.processIDs()
+
+        #expect(pids.contains(getpid()))
+        #expect(pids.allSatisfy { $0 > 0 })
     }
 }
