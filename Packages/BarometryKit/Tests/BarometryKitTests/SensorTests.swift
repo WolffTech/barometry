@@ -80,6 +80,19 @@ struct SensorTests {
         #expect(SMC.string(fromFourCC: SMC.fourCC("PSTR")) == "PSTR")
     }
 
+    @Test func parsesGPUStatistics() {
+        let withMemory = GPUSampler.parse([
+            "Device Utilization %": 42,
+            "In use system memory": 1_048_576,
+        ])
+        #expect(withMemory == GPUSample(utilization: Percent(0.42), memoryInUse: ByteCount(bytes: 1_048_576)))
+
+        let withoutMemory = GPUSampler.parse(["Device Utilization %": 7])
+        #expect(withoutMemory == GPUSample(utilization: Percent(0.07), memoryInUse: nil))
+
+        #expect(GPUSampler.parse(["In use system memory": 1_048_576]) == nil)
+    }
+
     @Test(arguments: [(43.6, "44°"), (-0.4, "0°")])
     func formatsCelsius(celsius: Double, expected: String) {
         #expect(Temperature(celsius: celsius).formatted() == expected)
