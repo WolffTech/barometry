@@ -3,7 +3,7 @@
 
 import AppKit
 import BarometryKit
-import SwiftUI
+import Observation
 
 /// Owns the menu bar items, keeps their widgets current, and toggles the dashboard on click.
 final class StatusItemController: NSObject {
@@ -24,9 +24,8 @@ final class StatusItemController: NSObject {
         let item: NSStatusItem
         let style: MenuBarStyle
         let modules: [MenuBarModule]
-        /// Reused across renders so SwiftUI updates one view graph instead of building a new one each tick.
-        let renderer = ImageRenderer(content: MenuBarItemView(style: .graphical, widgets: []))
         var renderedContent: [MenuBarWidgetContent]?
+        var renderedScale: CGFloat?
 
         init(item: NSStatusItem, style: MenuBarStyle, modules: [MenuBarModule]) {
             self.item = item
@@ -152,39 +151,20 @@ final class StatusItemController: NSObject {
         for index in slots.indices {
             let modules = slots[index].modules
             let style = slots[index].style
-            let content = modules.map { widgetContent(for: $0, style: style) }
-            guard content != slots[index].renderedContent, let button = slots[index].item.button else { continue }
+            let scale = slots[index].item.button?.window?.backingScaleFactor
+                ?? NSScreen.main?.backingScaleFactor
+                ?? 2
+            let content = modules.map { widgetContent(for: $0, style: style).quantized(forScale: scale) }
+            guard content != slots[index].renderedContent || scale != slots[index].renderedScale,
+                  let button = slots[index].item.button
+            else { continue }
 
-            let renderer = slots[index].renderer
-            renderer.content = MenuBarItemView(style: style, widgets: Array(zip(modules, content)))
-            let scale = button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
-            guard let image = Self.image(from: renderer, scale: scale) else { continue }
+            let widgets = Array(zip(modules, content)).map { (module: $0.0, content: $0.1) }
+            guard let image = MenuBarRenderer.render(style: style, widgets: widgets, scale: scale) else { continue }
             button.image = image
             slots[index].renderedContent = content
+            slots[index].renderedScale = scale
         }
-    }
-
-    /// Draws into a CPU bitmap. `ImageRenderer.nsImage` renders on the GPU, which holds
-    /// about 100 MB of graphics memory for a tiny image.
-    private static func image(from renderer: ImageRenderer<MenuBarItemView>, scale: CGFloat) -> NSImage? {
-        var image: NSImage?
-        renderer.render { size, draw in
-            guard let context = CGContext(
-                data: nil,
-                width: Int((size.width * scale).rounded(.up)),
-                height: Int((size.height * scale).rounded(.up)),
-                bitsPerComponent: 8,
-                bytesPerRow: 0,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return }
-            context.scaleBy(x: scale, y: scale)
-            draw(context)
-            guard let cgImage = context.makeImage() else { return }
-            image = NSImage(cgImage: cgImage, size: size)
-        }
-        image?.isTemplate = true
-        return image
     }
 
     /// An individual module's item opens with its details pinned; the combined item opens without details.

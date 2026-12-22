@@ -161,4 +161,64 @@ struct MenuBarWidgetContentTests {
     func keepAwakeShowsTheCup(style: MenuBarStyle) {
         #expect(content(.keepAwake, style: style) == .keepAwake)
     }
+
+    @Test func graphQuantizationCollapsesSubPixelNoise() {
+        let first = MenuBarWidgetContent.graph([0.0, 0.02, 0.04, 0.501, 0.999])
+        let second = MenuBarWidgetContent.graph([0.01, 0.03, 0.05, 0.505, 1.0])
+
+        #expect(first.quantized(forScale: 2) == second.quantized(forScale: 2))
+    }
+
+    @Test func graphQuantizationPreservesDistinctPixelHeights() {
+        let lower = MenuBarWidgetContent.graph([0.25])
+        let higher = MenuBarWidgetContent.graph([0.30])
+
+        #expect(lower.quantized(forScale: 2) != higher.quantized(forScale: 2))
+    }
+
+    @Test func graphQuantizationRespectsBackingScale() {
+        let a = MenuBarWidgetContent.graph([0.50])
+        let b = MenuBarWidgetContent.graph([0.53])
+
+        #expect(a.quantized(forScale: 1) == b.quantized(forScale: 1))
+        #expect(a.quantized(forScale: 2) != b.quantized(forScale: 2))
+    }
+
+    @Test func gaugeQuantizationCollapsesSubPixelNoiseAndHandlesBounds() {
+        let a = MenuBarWidgetContent.gauge(0.501)
+        let b = MenuBarWidgetContent.gauge(0.508)
+        let c = MenuBarWidgetContent.gauge(0.55)
+
+        #expect(a.quantized(forScale: 2) == b.quantized(forScale: 2))
+        #expect(a.quantized(forScale: 2) != c.quantized(forScale: 2))
+        #expect(MenuBarWidgetContent.gauge(-0.5).quantized(forScale: 2) == .gauge(0))
+        #expect(MenuBarWidgetContent.gauge(1.5).quantized(forScale: 2) == .gauge(1))
+        #expect(MenuBarWidgetContent.gauge(.nan).quantized(forScale: 2) == .gauge(0))
+    }
+
+    @Test func quantizationIsIdempotentAndHandlesInvalidScale() {
+        let graph = MenuBarWidgetContent.graph([0.0, 0.123, 0.567, 1.0, .nan, -1, 2])
+        let once = graph.quantized(forScale: 2)
+        let twice = once.quantized(forScale: 2)
+
+        #expect(once == twice)
+        #expect(graph.quantized(forScale: 0) == once)
+        #expect(graph.quantized(forScale: .nan) == once)
+    }
+
+    @Test func quantizationLeavesNonGraphContentUnchanged() {
+        let lines = MenuBarWidgetContent.lines(
+            top: "22 KB/s",
+            bottom: "44 KB/s",
+            glyphs: LineGlyphs(top: "↑", bottom: "↓"),
+            widthTemplate: "888 KB/s"
+        )
+        let readouts = MenuBarWidgetContent.readouts([Readout(label: "CPU", value: "22%", widthTemplate: "100%")])
+        let battery = MenuBarWidgetContent.battery(BatteryIndicator(fraction: 0.44, status: .charged, charge: "44%"))
+
+        #expect(lines.quantized(forScale: 2) == lines)
+        #expect(readouts.quantized(forScale: 2) == readouts)
+        #expect(battery.quantized(forScale: 2) == battery)
+        #expect(MenuBarWidgetContent.keepAwake.quantized(forScale: 2) == .keepAwake)
+    }
 }

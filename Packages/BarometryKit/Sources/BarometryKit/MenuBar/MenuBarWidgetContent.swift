@@ -21,7 +21,35 @@ public enum MenuBarWidgetContent: Equatable, Sendable {
     case keepAwake
 
     public static let graphBarCount = 20
+    public static let graphPlotHeight = 14.0
+    public static let graphMinimumBarHeight = 0.5
+    public static let gaugeFillHeight = 14.0
     static let missing = "—"
+
+    public func quantized(forScale scale: Double) -> MenuBarWidgetContent {
+        let pixelScale = scale.isFinite && scale > 0 ? scale : 2
+        switch self {
+        case .graph(let values):
+            return .graph(values.map { Self.quantizedGraphFraction($0, scale: pixelScale) })
+        case .gauge(let fraction):
+            return .gauge(Self.quantizedFraction(fraction, height: Self.gaugeFillHeight, scale: pixelScale))
+        case .lines, .readouts, .battery, .keepAwake:
+            return self
+        }
+    }
+
+    private static func quantizedGraphFraction(_ value: Double, scale: Double) -> Double {
+        let clamped = value.isFinite ? min(max(value, 0), 1) : 0
+        let height = max(clamped * graphPlotHeight, graphMinimumBarHeight)
+        let pixels = (height * scale).rounded()
+        return pixels / (graphPlotHeight * scale)
+    }
+
+    private static func quantizedFraction(_ value: Double, height: Double, scale: Double) -> Double {
+        let clamped = value.isFinite ? min(max(value, 0), 1) : 0
+        let steps = height * scale
+        return (clamped * steps).rounded() / steps
+    }
 
     static func make(
         module: MenuBarModule,
