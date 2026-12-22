@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Nick Wolff <nick@wolff.tech>
 // SPDX-License-Identifier: GPL-3.0-only
 
-/// Cumulative byte counters for one interface. `if_data` reports these as 32-bit
-/// values that wrap after 4 GB.
+/// Cumulative byte counters for one interface.
 public struct NetworkCounters: Equatable, Sendable {
-    public var received: UInt32
-    public var sent: UInt32
+    public var received: UInt64
+    public var sent: UInt64
 
-    public init(received: UInt32, sent: UInt32) {
+    public init(received: UInt64, sent: UInt64) {
         self.received = received
         self.sent = sent
     }
