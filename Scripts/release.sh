@@ -94,8 +94,9 @@ xcodegen generate
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
-# project.yml signs ad-hoc for local builds; the archive uses Developer ID so
-# the export can re-sign it with the same identity.
+# project.yml signs ad-hoc without Hardened Runtime for local builds; the
+# archive enables Hardened Runtime and uses Developer ID so the export can
+# re-sign it with the same identity.
 echo "Archiving $VERSION ($BUILD_NUMBER)..."
 xcodebuild archive \
   -project Barometry.xcodeproj \
@@ -107,6 +108,7 @@ xcodebuild archive \
   ARCHS=arm64 \
   CODE_SIGN_IDENTITY="Developer ID Application" \
   DEVELOPMENT_TEAM="$TEAM_ID" \
+  ENABLE_HARDENED_RUNTIME=YES \
   MARKETING_VERSION="$VERSION" \
   CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
   -quiet
