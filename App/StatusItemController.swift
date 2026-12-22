@@ -44,11 +44,14 @@ final class StatusItemController: NSObject {
 
     init(preferences: Preferences, openSettings: @escaping () -> Void) {
         self.preferences = preferences
-        monitor = SystemMonitor(interval: preferences.refreshInterval.duration)
+        monitor = SystemMonitor(
+            interval: preferences.refreshInterval.duration,
+            demand: Self.samplingDemand(for: preferences, isDashboardVisible: false)
+        )
         panel = DashboardPanel(monitor: monitor, preferences: preferences, keepAwake: keepAwake, openSettings: openSettings)
         super.init()
-        panel.onVisibilityChange = { [monitor, preferences] isVisible in
-            monitor.interval = isVisible ? Self.dashboardInterval : preferences.refreshInterval.duration
+        panel.onVisibilityChange = { [weak self] isVisible in
+            self?.syncMonitor(isDashboardVisible: isVisible)
         }
         monitor.networkInterface = preferences.networkInterface.bsdName
         monitor.start()
@@ -78,10 +81,27 @@ final class StatusItemController: NSObject {
         if monitor.networkInterface != interface {
             monitor.networkInterface = interface
         }
-        let interval = preferences.refreshInterval.duration
-        if !panel.isVisible, monitor.interval != interval {
+        syncMonitor(isDashboardVisible: panel.isVisible)
+    }
+
+    private func syncMonitor(isDashboardVisible: Bool) {
+        let interval = isDashboardVisible ? Self.dashboardInterval : preferences.refreshInterval.duration
+        if monitor.interval != interval {
             monitor.interval = interval
         }
+        let demand = Self.samplingDemand(for: preferences, isDashboardVisible: isDashboardVisible)
+        if monitor.demand != demand {
+            monitor.demand = demand
+        }
+    }
+
+    private static func samplingDemand(for preferences: Preferences, isDashboardVisible: Bool) -> SamplingDemand {
+        SamplingDemand(
+            isDashboardVisible: isDashboardVisible,
+            visibleMenuBarModules: Set(preferences.menuBarModules.visible),
+            hiddenDashboardSections: preferences.hiddenDashboardSections,
+            monitorsLowBattery: preferences.keepAwakeStopsOnLowBattery
+        )
     }
 
     private func rebuildItems(_ itemLayout: ItemLayout) {
