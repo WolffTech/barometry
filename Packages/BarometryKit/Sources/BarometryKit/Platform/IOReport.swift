@@ -92,4 +92,8 @@ final class IOReportSubscription {
             return Channel(name: channelName(channel)?.takeUnretainedValue() as String? ?? "", states: states)
         }
     }
+
+    func reset() {
+        previous = nil
+    }
 }

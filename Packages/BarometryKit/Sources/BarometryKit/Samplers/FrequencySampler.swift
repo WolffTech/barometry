@@ -74,6 +74,10 @@ struct FrequencySampler {
         )
     }
 
+    func reset() {
+        subscription?.reset()
+    }
+
     /// Sums residency for same-named states across clusters, keeping first-seen order.
     private static func mergeByName(_ states: [(name: String, residency: Int64)]) -> [(name: String, residency: Int64)] {
         var order: [String] = []

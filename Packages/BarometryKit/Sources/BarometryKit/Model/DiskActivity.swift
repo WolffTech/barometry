@@ -33,4 +33,8 @@ struct DiskActivityTracker {
             write: ByteRate(bytesPerSecond: Double(counters.written - previous.counters.written) / elapsed)
         )
     }
+
+    mutating func reset() {
+        previous = nil
+    }
 }
