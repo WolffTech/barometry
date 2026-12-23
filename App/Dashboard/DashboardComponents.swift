@@ -7,6 +7,7 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var temperatureUnit: TemperatureUnit = .celsius
+    @Entry var powerScale: PowerScale = .default
 }
 
 /// Series colors, checked for color-blind separation and contrast in light and dark mode.

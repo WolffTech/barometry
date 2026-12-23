@@ -33,6 +33,7 @@ struct DashboardView: View {
         .frame(width: 320)
         .background(.regularMaterial, in: .rect(cornerRadius: 16))
         .environment(\.temperatureUnit, preferences.temperatureUnit)
+        .environment(\.powerScale, preferences.powerScale)
         .environment(focus)
     }
 
