@@ -18,6 +18,9 @@ struct DashboardPane: View {
                     DashboardStyleThumbnail(style: style)
                 }
             }
+            Section {
+                PowerScalePicker(scale: $preferences.powerScale)
+            }
             sections
         }
         .settingsPane()
@@ -64,5 +67,69 @@ struct DashboardPane: View {
                 preferences.hiddenDashboardSections.insert(section)
             }
         }
+    }
+}
+
+private struct PowerScalePicker: View {
+    @Binding var scale: PowerScale
+    @State private var editing = false
+    @State private var customWatts = ""
+
+    private static let presets = [25, 50, 75, 100, 150, 200, 300].compactMap(PowerScale.init(watts:))
+
+    var body: some View {
+        Picker("Power scale", selection: selection) {
+            ForEach(Self.presets, id: \.self) { preset in
+                Text(preset == .default ? "\(preset.watts) W (Default)" : "\(preset.watts) W").tag(preset)
+            }
+            if !Self.presets.contains(scale) {
+                Text("\(scale.watts) W").tag(scale)
+            }
+            Divider()
+            Text("Custom…").tag(nil as PowerScale?)
+        }
+        .sheet(isPresented: $editing) {
+            customEditor
+        }
+    }
+
+    private var selection: Binding<PowerScale?> {
+        Binding {
+            scale
+        } set: { selected in
+            if let selected {
+                scale = selected
+            } else {
+                customWatts = String(scale.watts)
+                editing = true
+            }
+        }
+    }
+
+    private var customEditor: some View {
+        let customScale = Int(customWatts).flatMap(PowerScale.init(watts:))
+        return VStack(alignment: .leading, spacing: 16) {
+            Text("Custom power scale")
+                .font(.headline)
+            HStack {
+                TextField("Maximum", text: $customWatts)
+                    .textFieldStyle(.roundedBorder)
+                Text("W")
+            }
+            HStack {
+                Spacer()
+                Button("Cancel") { editing = false }
+                    .keyboardShortcut(.cancelAction)
+                Button("Apply") {
+                    guard let customScale else { return }
+                    scale = customScale
+                    editing = false
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(customScale == nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 280)
     }
 }
