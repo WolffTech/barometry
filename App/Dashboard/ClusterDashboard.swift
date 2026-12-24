@@ -15,6 +15,7 @@ struct ClusterDashboard: View {
     let sections: [DashboardSection]
 
     @Environment(\.temperatureUnit) private var temperatureUnit
+    @Environment(\.powerScale) private var powerScale
 
     private let columns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
@@ -74,14 +75,11 @@ struct ClusterDashboard: View {
             }
         case .power:
             if let power = monitor.sensors?.systemPower {
-                // Macs draw anywhere from a few watts to well over 100, so the dial spans the
-                // recent peak rather than a fixed range.
-                let peak = max(monitor.powerHistory.map(\.watts).max() ?? 0, 20)
                 DialTile(
                     title: "Power",
                     detail: monitor.sensors?.cpuTemperature?.formatted(in: temperatureUnit),
                     value: power.formatted(),
-                    fraction: power.watts / peak,
+                    fraction: powerScale.fraction(for: power),
                     tint: DashboardSection.power.tint
                 )
                 .showsDetails(.power, cornerRadius: 14)

@@ -11,6 +11,7 @@ struct PowerSection: View {
     let history: History<Power>
 
     @Environment(\.temperatureUnit) private var temperatureUnit
+    @Environment(\.powerScale) private var powerScale
 
     var body: some View {
         GlanceRow(
@@ -20,7 +21,7 @@ struct PowerSection: View {
                 sensors?.gpuTemperature.map { "GPU \($0.formatted(in: temperatureUnit))" }
             )
         ) {
-            Sparkline(history, color: DashboardSection.power.tint, in: 0...powerPeak(history)) { $0.watts }
+            Sparkline(history, color: DashboardSection.power.tint, value: powerScale.fraction)
         } value: {
             Text(sensors?.systemPower?.formatted() ?? missingValue)
         }
@@ -35,6 +36,7 @@ struct PowerDetails: View {
     let isKeepingAwake: Bool
 
     @Environment(\.temperatureUnit) private var temperatureUnit
+    @Environment(\.powerScale) private var powerScale
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -43,7 +45,7 @@ struct PowerDetails: View {
                 value: sensors?.systemPower?.formatted() ?? missingValue,
                 summary: "System power"
             )
-            Sparkline(history, color: DashboardSection.power.tint, in: 0...powerPeak(history), window: history.capacity, showsGrid: true) { $0.watts }
+            Sparkline(history, color: DashboardSection.power.tint, window: history.capacity, showsGrid: true, value: powerScale.fraction)
                 .frame(height: 56)
                 .accessibilityHidden(true)
                 .padding(.bottom, 2)
@@ -80,9 +82,4 @@ struct PowerDetails: View {
             .padding(.top, 4)
         }
     }
-}
-
-/// Largest draw in the history, with a floor so idle draw doesn't fill the chart.
-func powerPeak(_ history: History<Power>) -> Double {
-    max(history.map(\.watts).max() ?? 0, 10)
 }

@@ -46,6 +46,7 @@ struct DetailsView: View {
         .background(.regularMaterial, in: .rect(cornerRadius: 16))
         .onHover { focus.pointerOverDetails($0) }
         .environment(\.temperatureUnit, preferences.temperatureUnit)
+        .environment(\.powerScale, preferences.powerScale)
         .onChange(of: Layout(target: focus.shown, contentHeight: contentHeight), initial: true) { _, layout in
             layoutChanged(layout)
         }

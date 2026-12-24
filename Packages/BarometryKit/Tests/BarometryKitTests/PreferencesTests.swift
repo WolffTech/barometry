@@ -67,6 +67,22 @@ struct PreferencesTests {
         #expect(Preferences(defaults: defaults).dashboardStyle == .cluster)
     }
 
+    @Test func powerScaleDefaultsToOneHundredWatts() {
+        #expect(Preferences(defaults: defaults).powerScale.watts == 100)
+        defaults.set(-1, forKey: "powerScale")
+        #expect(Preferences(defaults: defaults).powerScale.watts == 100)
+    }
+
+    @Test func customPowerScalePersistsAndCapsOnlyTheDisplayFraction() throws {
+        let preferences = Preferences(defaults: defaults)
+        preferences.powerScale = try #require(PowerScale(watts: 80))
+
+        let scale = Preferences(defaults: defaults).powerScale
+        #expect(scale.watts == 80)
+        #expect(scale.fraction(for: Power(watts: 8)) == 0.1)
+        #expect(scale.fraction(for: Power(watts: 120)) == 1)
+    }
+
     @Test func cursorNudgingDefaultsToOffWithAOneMinuteInterval() {
         let preferences = Preferences(defaults: defaults)
 

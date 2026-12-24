@@ -45,6 +45,10 @@ public final class Preferences {
         didSet { defaults.set(dashboardStyle.rawValue, forKey: Key.dashboardStyle) }
     }
 
+    public var powerScale: PowerScale {
+        didSet { defaults.set(powerScale.watts, forKey: Key.powerScale) }
+    }
+
     /// Every dashboard section exactly once, hidden ones included. Change it with
     /// `moveDashboardSections(fromOffsets:toOffset:)`.
     public private(set) var dashboardSectionOrder: [DashboardSection] {
@@ -92,6 +96,7 @@ public final class Preferences {
         temperatureUnit = defaults.string(forKey: Key.temperatureUnit).flatMap(TemperatureUnit.init(rawValue:)) ?? .celsius
         networkInterface = defaults.string(forKey: Key.networkInterface).map(NetworkInterfaceChoice.named) ?? .automatic
         dashboardStyle = defaults.string(forKey: Key.dashboardStyle).flatMap(DashboardStyle.init(rawValue:)) ?? .cluster
+        powerScale = PowerScale(watts: defaults.integer(forKey: Key.powerScale)) ?? .default
         dashboardSectionOrder = Self.complete(Self.decode(defaults.stringArray(forKey: Key.dashboardSectionOrder)) ?? [])
         hiddenDashboardSections = Set(Self.decode(defaults.stringArray(forKey: Key.hiddenDashboardSections)) ?? [])
         movesCursorWhenIdle = defaults.bool(forKey: Key.movesCursorWhenIdle)
@@ -126,6 +131,7 @@ public final class Preferences {
         static let temperatureUnit = "temperatureUnit"
         static let networkInterface = "networkInterface"
         static let dashboardStyle = "dashboardStyle"
+        static let powerScale = "powerScale"
         static let dashboardSectionOrder = "dashboardSectionOrder"
         static let hiddenDashboardSections = "hiddenDashboardSections"
         static let movesCursorWhenIdle = "movesCursorWhenIdle"
@@ -280,6 +286,21 @@ public enum DashboardStyle: String, CaseIterable, Sendable, Identifiable {
     case glance
 
     public var id: String { rawValue }
+}
+
+public struct PowerScale: Hashable, Sendable {
+    public static let `default` = PowerScale(watts: 100)!
+
+    public let watts: Int
+
+    public init?(watts: Int) {
+        guard watts > 0 else { return nil }
+        self.watts = watts
+    }
+
+    public func fraction(for power: Power) -> Double {
+        Percent(power.watts, of: Double(watts)).fraction
+    }
 }
 
 /// A part of the dashboard: a row in the glance style, or one or more tiles in the cluster style.
