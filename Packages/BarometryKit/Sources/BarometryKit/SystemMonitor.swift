@@ -45,14 +45,18 @@ public struct SamplingDemand: Equatable, Sendable {
 
     public init(
         isDashboardVisible: Bool,
+        visibleDetail: DashboardSection? = nil,
         visibleMenuBarModules: Set<MenuBarModule>,
         hiddenDashboardSections: Set<DashboardSection>,
         monitorsLowBattery: Bool
     ) {
-        let showsCPU = isDashboardVisible && !hiddenDashboardSections.contains(.cpu)
-        let showsGPU = isDashboardVisible && !hiddenDashboardSections.contains(.gpu)
-        let showsPower = isDashboardVisible && !hiddenDashboardSections.contains(.power)
-        let showsDisk = isDashboardVisible && !hiddenDashboardSections.contains(.disk)
+        func shows(_ section: DashboardSection) -> Bool {
+            isDashboardVisible && (visibleDetail == section || !hiddenDashboardSections.contains(section))
+        }
+
+        let showsCPU = shows(.cpu)
+        let showsGPU = shows(.gpu)
+        let showsPower = shows(.power)
 
         if showsPower || showsGPU {
             sensors = .full
@@ -63,8 +67,8 @@ public struct SamplingDemand: Equatable, Sendable {
         }
 
         frequencies = showsCPU || showsGPU
-        diskSpace = showsDisk
-        diskActivity = !hiddenDashboardSections.contains(.disk)
+        diskSpace = shows(.disk)
+        diskActivity = diskSpace || !hiddenDashboardSections.contains(.disk)
         battery = showsPower || visibleMenuBarModules.contains(.battery) || monitorsLowBattery
         batteryHealth = showsPower
     }

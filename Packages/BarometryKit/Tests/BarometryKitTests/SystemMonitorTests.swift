@@ -101,6 +101,63 @@ struct SamplingDemandTests {
         #expect(!networkOnly.frequencies)
     }
 
+    @Test func switchingDetailsUpdatesDemandForHiddenSections() {
+        func demand(_ detail: DashboardSection?) -> SamplingDemand {
+            SamplingDemand(
+                isDashboardVisible: true,
+                visibleDetail: detail,
+                visibleMenuBarModules: [.cpu, .gpu],
+                hiddenDashboardSections: [.cpu, .gpu, .power, .disk],
+                monitorsLowBattery: false
+            )
+        }
+
+        let cpu = demand(.cpu)
+        let gpu = demand(.gpu)
+        let disk = demand(.disk)
+        let unpinned = demand(nil)
+
+        #expect(cpu.frequencies)
+        #expect(cpu.sensors == .menuBar)
+        #expect(gpu.frequencies)
+        #expect(gpu.sensors == .full)
+        #expect(!gpu.battery)
+        #expect(disk.diskSpace)
+        #expect(disk.diskActivity)
+        #expect(!disk.frequencies)
+        #expect(!unpinned.frequencies)
+        #expect(unpinned.sensors == .none)
+        #expect(demand(.memory) == unpinned)
+        #expect(cpu.needsImmediateRefresh(after: unpinned))
+        #expect(gpu.needsImmediateRefresh(after: cpu))
+        #expect(!unpinned.needsImmediateRefresh(after: gpu))
+    }
+
+    @Test(arguments: [MenuBarModule.sensors, .battery, .keepAwake])
+    func powerDetailsRestoreFullSensorsAndBatteryHealthUntilDismissed(module: MenuBarModule) {
+        func demand(isVisible: Bool) -> SamplingDemand {
+            SamplingDemand(
+                isDashboardVisible: isVisible,
+                visibleDetail: DashboardSection(module),
+                visibleMenuBarModules: [module],
+                hiddenDashboardSections: [.cpu, .gpu, .power, .disk],
+                monitorsLowBattery: false
+            )
+        }
+
+        let open = demand(isVisible: true)
+        let closed = demand(isVisible: false)
+
+        #expect(open.sensors == .full)
+        #expect(open.battery)
+        #expect(open.batteryHealth)
+        #expect(!open.frequencies)
+        #expect(open.needsImmediateRefresh(after: closed))
+        #expect(closed.sensors == (module == .sensors ? .menuBar : .none))
+        #expect(closed.battery == (module == .battery))
+        #expect(!closed.batteryHealth)
+    }
+
     @Test func immediateRefreshTriggersOnlyWhenDemandExpands() {
         let closed = SamplingDemand(
             isDashboardVisible: false,
