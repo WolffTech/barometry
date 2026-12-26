@@ -16,6 +16,8 @@ final class DashboardPanel: NSPanel {
     /// Called with `true` when the panel opens and `false` when it closes.
     var onVisibilityChange: ((Bool) -> Void)?
 
+    var visibleDetail: DashboardSection? { focus.shown?.section }
+
     /// Where the panel hangs while open: its top edge and horizontal position stay put as
     /// its height follows the content.
     private struct Placement {

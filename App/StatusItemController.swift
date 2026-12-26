@@ -88,15 +88,24 @@ final class StatusItemController: NSObject {
         if monitor.interval != interval {
             monitor.interval = interval
         }
-        let demand = Self.samplingDemand(for: preferences, isDashboardVisible: isDashboardVisible)
+        let demand = Self.samplingDemand(
+            for: preferences,
+            isDashboardVisible: isDashboardVisible,
+            visibleDetail: panel.visibleDetail
+        )
         if monitor.demand != demand {
             monitor.demand = demand
         }
     }
 
-    private static func samplingDemand(for preferences: Preferences, isDashboardVisible: Bool) -> SamplingDemand {
+    private static func samplingDemand(
+        for preferences: Preferences,
+        isDashboardVisible: Bool,
+        visibleDetail: DashboardSection? = nil
+    ) -> SamplingDemand {
         SamplingDemand(
             isDashboardVisible: isDashboardVisible,
+            visibleDetail: visibleDetail,
             visibleMenuBarModules: Set(preferences.menuBarModules.visible),
             hiddenDashboardSections: preferences.hiddenDashboardSections,
             monitorsLowBattery: preferences.keepAwakeStopsOnLowBattery
